@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Log File Splitter (Web Version)</title>
+    <!-- Trình xử lý Excel trên trình duyệt -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --secondary: #10B981;
+            --bg: #F3F4F6;
+            --surface: rgba(255, 255, 255, 0.95);
+            --text: #1F2937;
+            --text-light: #6B7280;
+            --danger: #EF4444;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #EEF2FF 0%, #D1FAE5 100%);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1100px;
+            width: 100%;
+            background: var(--surface);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-radius: 24px;
+            padding: 3rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        /* Nút Cài đặt */
+        #settings-btn {
+            position: absolute;
+            top: 25px;
+            right: 25px;
+            background: white;
+            border: 1px solid #E5E7EB;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        #settings-btn:hover {
+            transform: rotate(45deg);
+            box-shadow: 0 10px 15px rgba(0,0,0,0.1);
+            border-color: var(--primary);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .header h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            color: var(--text-light);
+            max-width: 650px;
+            margin: 0 auto;
+            line-height: 1.6;
+            font-weight: 500;
+        }
+
+        .upload-zone {
+            border: 3px dashed #CBD5E1;
+            border-radius: 16px;
+            padding: 4rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.5);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(79, 70, 229, 0.05);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.1);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            display: inline-block;
+            transition: transform 0.3s ease;
+        }
+
+        .upload-zone:hover .upload-icon {
+            transform: scale(1.1) translateY(-5px);
+        }
+
+        #file-input {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        /* Results section */
+        #results-section {
+            display: none;
+            margin-top: 2.5rem;
+            animation: fadeIn 0.6s ease;
+        }
+
+        .stats-card {
+            background: white;
+            border-radius: 16px;
+            padding: 1.5rem 2rem;
+            margin-bottom: 2rem;
+            border-left: 8px solid var(--secondary);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .stats-icon {
+            background: #D1FAE5;
+            color: var(--secondary);
+            width: 56px; height: 56px;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+        }
+
+        /* Table Styles from Screenshot */
+        .preview-container {
+            overflow-x: auto;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            margin-bottom: 2.5rem;
+            background: white;
+            border: 1px solid #E2E8F0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            border: none;
+        }
+
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid #F1F5F9;
+            border-right: 1px solid #F1F5F9;
+            white-space: nowrap;
+        }
+        
+        th:last-child, td:last-child {
+            border-right: none;
+        }
+
+        th {
+            background: #EEF2FF; /* Lavender Header */
+            font-weight: 700;
+            color: #4F46E5; /* Indigo Text */
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            text-transform: none;
+            letter-spacing: 0.2px;
+        }
+
+        tbody tr:nth-child(even) td {
+            background-color: #F8FAFC;
+        }
+
+        tbody tr:hover td {
+            background-color: #F1F5F9 !important;
+        }
+
+        /* AI Generated Data Cells - matching screenshot style */
+        td.highlight {
+            color: #4F46E5;
+            font-weight: 600;
+        }
+        
+        td.empty {
+            color: #CBD5E0;
+            font-weight: 400;
+        }
+        
+        td.empty::after {
+            content: ' '; /* Use space instead of dash for cleaner look like image */
+        }
+        
+        /* AI Generated Headers - keep consistent with screenshot */
+        th.highlight {
+            background: #E0E7FF !important;
+            color: #4338CA;
+            border-bottom: 2px solid #4F46E5;
+        }
+
+        .btn-download {
+            display: block;
+            width: 100%;
+            background: linear-gradient(135deg, var(--primary) 0%, #3B82F6 100%);
+            color: white;
+            border: none;
+            padding: 1.2rem;
+            border-radius: 14px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 20px rgba(79, 70, 229, 0.3);
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-download:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 15px 30px rgba(79, 70, 229, 0.4);
+        }
+
+        .loader {
+            display: none;
+            text-align: center;
+            margin: 3rem 0;
+        }
+        
+        .spinner {
+            border: 5px solid rgba(0,0,0,0.05);
+            width: 50px; height: 50px;
+            border-radius: 50%;
+            border-left-color: var(--primary);
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1.5rem;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        .error-msg {
+            color: #B91C1C;
+            background: #FEE2E2;
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin-top: 1.5rem;
+            display: none;
+            border-left: 6px solid var(--danger);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Nút Cài đặt -->
+        <button id="settings-btn" title="Cài đặt ký tự tách">⚙️</button>
+
+        <div class="header">
+            <h1>🚀 Phân Tích Log: Trích Xuất AxB</h1>
+            <p>Tự động nhận diện chuỗi <code>AxB</code>, đồng thời hỗ trợ lọc và tách riêng các ký tự đặc biệt (OK, NG, ;, ...) vào một cột mới chỉ định.</p>
+        </div>
+
+        <div class="upload-zone" id="drop-zone">
+            <span class="upload-icon">📂</span>
+            <h3 style="font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; color: #1E293B;">Kéo thả file log vào đây</h3>
+            <p style="color: var(--text-light); font-size: 1.1rem;">Hoặc click để chọn file Excel/CSV</p>
+            <input type="file" id="file-input" accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel">
+        </div>
+
+        <div class="loader" id="loader">
+            <div class="spinner"></div>
+            <p style="font-weight: 600; color: var(--primary); font-size: 1.1rem;">✨ Đang phân tích và xử lý dữ liệu...</p>
+        </div>
+
+        <div class="error-msg" id="error-msg"></div>
+
+        <div id="results-section">
+            <div class="stats-card">
+                <div class="stats-icon">✓</div>
+                <div>
+                    <h3 style="margin-bottom: 0.25rem; font-size: 1.3rem;">Khai phá thành công!</h3>
+                    <p id="stats-text" style="color: var(--text-light); font-size: 1.05rem;"></p>
+                </div>
+            </div>
+
+            <button class="btn-download" id="download-btn">⬇️ TẢI XUỐNG FILE EXCEL HOÀN CHỈNH</button>
+        </div>
+    </div>
+
+    <!-- Modal Cài đặt -->
+    <div id="settings-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 100; justify-content: center; align-items: center; backdrop-filter: blur(5px);">
+        <div style="background: white; padding: 2.5rem; border-radius: 16px; width: 500px; max-width: 90%; box-shadow: 0 20px 40px rgba(0,0,0,0.2); animation: fadeIn 0.3s ease;">
+            <h2 style="margin-bottom: 1rem; color: var(--primary); display: flex; align-items: center; gap: 0.5rem;">⚙️ Cài đặt từ khóa phân tách</h2>
+            <p style="color: var(--text-light); margin-bottom: 1.5rem; line-height: 1.5; font-size: 0.95rem;">
+                Nhập các tổ hợp chữ or ký tự bạn muốn hệ thống bóc tách thành một cột riêng (Phân cách nhau bằng dấu phẩy).<br><br>
+                <i>Hệ thống sẽ quét từng ô, nếu gặp chữ cấu hình ở đây sẽ tự động tạo riêng một cột cho chữ đó. (Ví dụ: OK, NG, PASS)</i>
+            </p>
+            
+            <input type="text" id="keywords-input" value="OK, NG" style="width: 100%; padding: 14px 16px; border: 2px solid #E5E7EB; border-radius: 8px; font-size: 1.1rem; margin-bottom: 2rem; outline: none; transition: border-color 0.3s; font-family: 'Inter', sans-serif;">
+            
+            <div style="display: flex; justify-content: flex-end; gap: 1rem;">
+                <button id="close-settings-btn" style="padding: 10px 20px; border: none; background: #F3F4F6; color: #4B5563; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem; transition: background 0.3s;">Hủy</button>
+                <button id="save-settings-btn" style="padding: 10px 24px; border: none; background: var(--primary); color: white; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem; transition: background 0.3s; box-shadow: 0 4px 6px rgba(79, 70, 229, 0.2);">Lưu Cài Đặt</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const loader = document.getElementById('loader');
+        const resultsSection = document.getElementById('results-section');
+        const errorMsg = document.getElementById('error-msg');
+        const statsText = document.getElementById('stats-text');
+        const downloadBtn = document.getElementById('download-btn');
+
+        // Logic UI Modal Cài Đặt
+        const settingsModal = document.getElementById('settings-modal');
+        const settingsBtn = document.getElementById('settings-btn');
+        const closeSettingsBtn = document.getElementById('close-settings-btn');
+        const keywordsInput = document.getElementById('keywords-input');
+
+        let currentJSA = null; // Cache lại dữ liệu Excel để re-process
+        let finalWorkbook = null;
+        let originalFileName = "";
+        let settingsKeywords = ['OK', 'NG']; // Default
+
+        settingsBtn.addEventListener('click', () => {
+            keywordsInput.value = settingsKeywords.join(', ');
+            settingsModal.style.display = 'flex';
+        });
+
+        closeSettingsBtn.addEventListener('click', () => {
+            settingsModal.style.display = 'none';
+        });
+
+        document.getElementById('save-settings-btn').addEventListener('click', () => {
+            let rawStr = keywordsInput.value;
+            settingsKeywords = rawStr.split(',').map(k => k.trim()).filter(k => k !== "");
+            settingsModal.style.display = 'none';
+            
+            // Nếu đã từng upload file lên rồi, tự động quét lại dữ liệu theo settings mới
+            if (currentJSA) {
+                resultsSection.style.display = 'none';
+                loader.style.display = 'block';
+                setTimeout(() => processData(currentJSA), 50);
+            }
+        });
+
+        // Sự kiện kéo thả
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+        function preventDefaults (e) { e.preventDefault(); e.stopPropagation(); }
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.add('dragover'), false);
+        });
+        
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.remove('dragover'), false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            let dt = e.dataTransfer;
+            let files = dt.files;
+            if(files.length) handleFile(files[0]);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if(e.target.files.length) handleFile(e.target.files[0]);
+            e.target.value = '';
+        });
+
+        function showError(msg) {
+            errorMsg.innerHTML = "❌ <b>Lỗi:</b> " + msg;
+            errorMsg.style.display = 'block';
+            loader.style.display = 'none';
+        }
+
+        function handleFile(file) {
+            originalFileName = file.name;
+            errorMsg.style.display = 'none';
+            resultsSection.style.display = 'none';
+            loader.style.display = 'block';
+
+            setTimeout(() => {
+                const isCSV = file.name.toLowerCase().endsWith('.csv');
+                
+                if (isCSV) {
+                    const readerText = new FileReader();
+                    readerText.onload = function(eText) {
+                        try {
+                            const text = eText.target.result;
+                            let lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
+                            if (lines.length === 0) {
+                                parseWithXLSX(file);
+                                return;
+                            }
+                            
+                            const firstLine = lines[0];
+                            let sep = ',';
+                            let useRegexSpace = false;
+                            
+                            if (firstLine.indexOf('\t') !== -1) {
+                                sep = '\t';
+                            } else if (firstLine.indexOf(';') !== -1) {
+                                sep = ';';
+                            } else if (firstLine.indexOf(',') === -1) {
+                                if (/\s{2,}/.test(firstLine)) {
+                                    useRegexSpace = true;
+                                } else if (firstLine.indexOf(' ') !== -1) {
+                                    sep = ' '; 
+                                }
+                            }
+                            
+                            function splitLine(line, expectedCols = 0) {
+                                if (useRegexSpace) {
+                                    // Split bằng 2+ khoảng trắng trước
+                                    let parts = line.split(/\s{2,}/).map(s => s.trim()).filter(s => s !== "");
+                                    
+                                    // HEURISTIC XỬ LÝ DATE TIME DÍNH LIỀN:
+                                    // Nếu dòng này ít cột hơn kỳ vọng (header) VÀ cột đầu tiên có dấu cách (vd: "07/04/2026 15:15:03")
+                                    // thì thử tách cột đầu tiên bằng dấu cách đơn để bù cột.
+                                    if (expectedCols > parts.length && parts.length > 0 && parts[0].includes(' ')) {
+                                        let firstPartSplit = parts[0].split(/\s+/);
+                                        if (firstPartSplit.length > 1) {
+                                            let newParts = [...firstPartSplit, ...parts.slice(1)];
+                                            // Chốt: Nếu tách xong mà gần với số cột header hơn hoặc bằng, thì lấy.
+                                            if (Math.abs(expectedCols - newParts.length) <= Math.abs(expectedCols - parts.length)) {
+                                                return newParts;
+                                            }
+                                        }
+                                    }
+                                    return parts;
+                                }
+                                return null;
+                            }
+
+                            if (useRegexSpace) {
+                                let jsa = [];
+                                // First pass for header
+                                let headerParts = firstLine.split(/\s{2,}/).map(s => s.trim()).filter(s => s !== "");
+                                let expected = headerParts.length;
+                                jsa.push(headerParts);
+
+                                for (let i = 1; i < lines.length; i++) {
+                                    jsa.push(splitLine(lines[i], expected));
+                                }
+                                currentJSA = jsa;
+                                processData(currentJSA);
+                            } else if (typeof Papa !== 'undefined') {
+                                Papa.parse(text, {
+                                    delimiter: sep,
+                                    header: false,
+                                    skipEmptyLines: 'greedy',
+                                    complete: function(results) {
+                                        let parsedData = results.data;
+                                        // Case PapaParse fails but space is present
+                                        if (parsedData.length > 0 && parsedData[0].length === 1 && text.includes(' ')) {
+                                            let fallbackData = lines.map(l => l.split(/\s+/).map(s => s.trim()).filter(s => s !== ""));
+                                            if (fallbackData[0].length > 1) {
+                                                parsedData = fallbackData;
+                                            }
+                                        }
+                                        if (parsedData.length > 0 && parsedData[parsedData.length - 1].length <= 1 && parsedData[parsedData.length - 1][0] === "") {
+                                            parsedData.pop();
+                                        }
+                                        
+                                        // Cắt bỏ không gian thừa ở data log để bảng không bị kéo giãn sai lệch
+                                        for (let r = 0; r < parsedData.length; r++) {
+                                            for (let c = 0; c < parsedData[r].length; c++) {
+                                                if (typeof parsedData[r][c] === 'string') {
+                                                    parsedData[r][c] = parsedData[r][c].trim();
+                                                }
+                                            }
+                                        }
+                                        
+                                        currentJSA = parsedData;
+                                        processData(currentJSA);
+                                    },
+                                    error: function() {
+                                        parseWithXLSX(file);
+                                    }
+                                });
+                            } else {
+                                parseWithXLSX(file);
+                            }
+                        } catch (err) {
+                            parseWithXLSX(file);
+                        }
+                    };
+                    readerText.readAsText(file);
+                } else {
+                    parseWithXLSX(file);
+                }
+            }, 300);
+        }
+
+        function parseWithXLSX(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                        
+                    if (workbook.SheetNames.length === 0) throw new Error("File rỗng, không có Sheet nào.");
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                        
+                    let jsa = XLSX.utils.sheet_to_json(worksheet, {header: 1, defval: ""});
+                    if(jsa.length === 0) throw new Error("Không có dữ liệu văn bản trong sheet đầu tiên.");
+                        
+                    currentJSA = jsa;
+                    processData(currentJSA);
+                } catch (err) {
+                    showError(err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function processData(jsa) {
+            let maxCols = 0;
+            for (let row of jsa) {
+                if (row.length > maxCols) maxCols = row.length;
+            }
+
+            const pattern = /([-+]?\d*\.?\d+)\s*[xX×\*]\s*([-+]?\d*\.?\d+)/g;
+            const maxPairsInCol = new Array(maxCols).fill(0);
+            
+            const hasKeywordInCol = new Array(maxCols).fill(null).map(() => ({}));
+
+            let totalMatchesFound = 0;
+            let totalKeywordsExtracted = 0;
+
+            const onlyHasX = new Array(maxCols).fill(true);
+            const hasDataCol = new Array(maxCols).fill(false);
+
+            // BƯỚC 1: Lập bản đồ chuẩn hóa form bảng cứng
+            for (let i = 1; i < jsa.length; i++) {
+                for (let j = 0; j < jsa[i].length; j++) {
+                    let cellVal = jsa[i][j];
+                    let rawStrForRegex = String(cellVal);
+                    let cellStr = (cellVal !== undefined && cellVal !== null) ? String(cellVal) : "";
+                    
+                    let cleanStr = cellStr.trim().toLowerCase();
+                    if (cleanStr !== "") {
+                        hasDataCol[j] = true;
+                        if (cleanStr !== 'x' && cleanStr !== '×' && cleanStr !== '*') {
+                            onlyHasX[j] = false;
+                        }
+                    }
+
+                    let matches = [...rawStrForRegex.matchAll(pattern)];
+                    if(matches.length > maxPairsInCol[j]) {
+                        maxPairsInCol[j] = matches.length;
+                    }
+                    if(matches.length > 0) totalMatchesFound += matches.length;
+
+                    
+                    // Đo Từ khóa Setting
+                    for (let kw of settingsKeywords) {
+                        if (rawStrForRegex.includes(kw)) {
+                            hasKeywordInCol[j][kw] = true;
+                            totalKeywordsExtracted++;
+                        }
+                    }
+                }
+            }
+
+            const skipCol = new Array(maxCols).fill(false);
+            for (let j = 0; j < maxCols; j++) {
+                let headerVal = (jsa[0] && jsa[0][j] !== undefined && jsa[0][j] !== null) ? String(jsa[0][j]).trim().toLowerCase() : "";
+                if (hasDataCol[j] && onlyHasX[j]) {
+                    skipCol[j] = true;
+                } else if (!hasDataCol[j] && (headerVal === 'x' || headerVal === '×' || headerVal === '*')) {
+                    skipCol[j] = true;
+                }
+            }
+
+            if (totalMatchesFound === 0 && totalKeywordsExtracted === 0) {
+                showError("Thuật toán đã quét nhưng <b>không tìm thấy</b> dữ liệu chuẩn AxB hoặc Ký tự cấu hình nào. Hãy kiểm tra!");
+                return;
+            }
+
+            // BƯỚC 2: Tạo ma trận dữ liệu mới, tách thành cột liên tục
+            const newJsa = [];
+            for (let i = 0; i < jsa.length; i++) {
+                let newRow = [];
+                for (let j = 0; j < maxCols; j++) {
+                    if (skipCol[j]) continue;
+                    
+                    let cell = "";
+                    if (jsa[i] && jsa[i][j] !== undefined && jsa[i][j] !== null) {
+                        cell = jsa[i][j];
+                    }
+                    newRow.push(cell); // Giá trị gốc
+
+                    // 1. Tách AxB chuẩn form lưới Excel
+                    let numPairs = maxPairsInCol[j];
+                    if (numPairs > 0) {
+                        let cellStr = String(cell);
+                        let matches = cellStr ? [...cellStr.matchAll(pattern)] : [];
+                        
+                        for (let k = 0; k < numPairs; k++) {
+                            if (i === 0) {
+                                // Luôn coi dòng đầu là Header
+                                let suffixX = k === 0 ? "_X" : `_X${k+1}`;
+                                let suffixY = k === 0 ? "_Y" : `_Y${k+1}`;
+                                newRow.push(cellStr && cellStr !== "" ? cellStr + suffixX : suffixX.replace("_",""));
+                                newRow.push(cellStr && cellStr !== "" ? cellStr + suffixY : suffixY.replace("_",""));
+                            } else {
+                                if (k < matches.length) {
+                                    newRow.push(parseFloat(matches[k][1]));
+                                    newRow.push(parseFloat(matches[k][2]));
+                                } else {
+                                    newRow.push("");
+                                    newRow.push("");
+                                }
+                            }
+                        }
+                        
+                        // 2. Tách Ký tự riêng theo Setting (CHỈ KHUẬT KHI CỘT NÀY CÓ TÁCH AxB)
+                        for (let kw of settingsKeywords) {
+                            if (hasKeywordInCol[j] && hasKeywordInCol[j][kw]) {
+                                let cStr = String(cell);
+                                if (i === 0) {
+                                    newRow.push((cStr && cStr !== "") ? cStr + "_" + kw : kw);
+                                } else {
+                                    if (cStr && cStr.includes(kw)) {
+                                        newRow.push(kw); // Thả đúng giá trị keyword vào cột
+                                    } else {
+                                        newRow.push("");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                newJsa.push(newRow);
+            }
+
+            // Đóng gói mảng 2 chiều thành file Excel
+            const newWs = XLSX.utils.aoa_to_sheet(newJsa);
+            finalWorkbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(finalWorkbook, newWs, "Processed_Log");
+
+            // Hiển thị kết quả UI
+            loader.style.display = 'none';
+            resultsSection.style.display = 'block';
+            
+            let msg = `Đã phân tách chuẩn xác <b>${totalMatchesFound} kích thước AxB</b>.`;
+            if (totalKeywordsExtracted > 0) {
+                msg += `<br>Và tự động tạo cột & bóc tách thành công <b>${totalKeywordsExtracted} tổ hợp ký tự đặc biệt</b> theo cấu hình.`;
+            }
+            // statsText.innerHTML = msg;
+            statsText.innerHTML = msg;
+
+            // Xây dựng Excel tải về xong, không vẽ Preview nữa
+        }
+
+        downloadBtn.addEventListener('click', () => {
+            if(!finalWorkbook) return;
+            let parts = originalFileName.split('.');
+            parts.pop(); // Loại bỏ đuôi file cũ
+            let baseName = parts.join('.') || 'Log_Data';
+            XLSX.writeFile(finalWorkbook, "AiSplit_" + baseName + ".xlsx");
+        });
+    </script>
+</body>
+</html>
